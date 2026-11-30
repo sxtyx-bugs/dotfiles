@@ -1,0 +1,182 @@
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Caelestia
+import Caelestia.Config
+import Caelestia.I18n
+import qs.components
+import qs.components.filedialog
+import qs.utils
+
+Item {
+    id: root
+
+    required property ScreenState screenState
+
+    // Dynamic Island dimensions
+    readonly property int islandWidth: 260
+    readonly property int islandHeight: 38
+    readonly property int islandGap: 10
+
+    // Existing dashboard state
+    readonly property bool shouldBeActive:
+        screenState.dashboard && Config.dashboard.enabled
+
+    // Compatibility with existing satydev components
+    readonly property real nonAnimHeight:
+        shouldBeActive
+            ? (content.item?.nonAnimHeight ?? 0)
+            : 0
+
+    property real offsetScale: shouldBeActive ? 0 : 1
+
+    width: implicitWidth
+    height: implicitHeight
+
+    // Always keep the island visible
+    visible: true
+
+    implicitWidth: shouldBeActive ? 854 : islandWidth
+
+    implicitHeight: shouldBeActive ? islandHeight + islandGap + content.height : islandHeight
+
+    // Preserve original profile picker
+    readonly property FileDialog facePicker: FileDialog {
+        title: Tr.tr("Select a profile picture")
+        filterLabel: Tr.tr("Image files")
+        filters: Images.validImageExtensions
+
+        onAccepted: path => {
+            if (CUtils.copyFile(
+                Qt.resolvedUrl(path),
+                Qt.resolvedUrl(`${Paths.home}/.face`)
+            )) {
+                Quickshell.execDetached([
+                    "notify-send",
+                    "-a", "caelestia-shell",
+                    "-u", "low",
+                    Tr.tr("Profile picture changed")
+                ]);
+            } else {
+                Quickshell.execDetached([
+                    "notify-send",
+                    "-a", "caelestia-shell",
+                    "-u", "critical",
+                    Tr.tr("Unable to change profile picture")
+                ]);
+            }
+        }
+    }
+
+    // Local clock
+    property string clockText: Qt.formatTime(
+        new Date(), "hh:mm"
+    )
+
+    Timer {
+        interval: 1000
+        running: true
+        repeat: true
+
+        onTriggered: {
+            root.clockText = Qt.formatTime(
+                new Date(), "hh:mm"
+            );
+        }
+    }
+
+    // Compact island
+    Rectangle {
+        id: island
+
+        width: root.islandWidth
+        height: root.islandHeight
+
+        anchors.top: parent.top
+        anchors.horizontalCenter: parent.horizontalCenter
+
+        radius: height / 2
+
+        color: "#B0101116"
+
+        border.width: 1
+        border.color: "#30FFFFFF"
+
+        Row {
+            anchors.centerIn: parent
+
+            spacing: 12
+
+            Text {
+                text: "satydev"
+
+                color: "#FFFFFF"
+
+                font.family: "SF Pro Text"
+                font.pixelSize: 12
+                font.weight: Font.Medium
+
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            Rectangle {
+                width: 1
+                height: 14
+
+                color: "#99202024"
+
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            Text {
+                text: root.clockText
+
+                color: "#FFFFFF"
+
+                font.family: "SF Pro Text"
+                font.pixelSize: 12
+                font.weight: Font.DemiBold
+
+                anchors.verticalCenter: parent.verticalCenter
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+
+            onClicked: {
+                root.screenState.dashboard =
+                    !root.screenState.dashboard;
+            }
+        }
+
+        Behavior on color {
+            ColorAnimation {
+                duration: 180
+            }
+        }
+    }
+
+    // Original dashboard, displayed below island
+    Loader {
+        id: content
+
+        width: 854
+        height: item ? item.implicitHeight : 0
+
+        anchors.top: island.bottom
+        anchors.topMargin: root.islandGap
+        anchors.horizontalCenter: parent.horizontalCenter
+
+        active: root.shouldBeActive
+        visible: root.shouldBeActive
+
+        sourceComponent: Content {
+            screenState: root.screenState
+            facePicker: root.facePicker
+        }
+    }
+}
