@@ -1,7 +1,7 @@
 
 <div align="center">
 
-# ✦ SXYX DOTFILES
+# ✦ Satydev DOTFILES
 
 ### A personalized Caelestia experience for Arch Linux
 
